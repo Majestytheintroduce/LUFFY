@@ -1,0 +1,39 @@
+name: Assemble TODO README
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+      - name: Assemble README from parts
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          parts = sorted(Path('.todo_update_parts').glob('part_*.md'))
+          data = b''.join(p.read_bytes() for p in parts)
+          if not data.endswith(b'\n'):
+              data += b'\n'
+          text = data.decode('utf-8')
+          assert text.count('### 📝 Complete TODO List') == 1
+          entries = re.findall(r'^- \[ \] \*\*([^*]+):(\d+)\*\*', text, re.M)
+          assert len(entries) == 215, len(entries)
+          Path('README.md').write_bytes(data)
+          print('README bytes:', len(data), 'entries:', len(entries))
+          PY
+      - name: Commit and push README
+        run: |
+          git config user.name "Majestytheintroduce"
+          git config user.email "rubenfieldsiri@gmail.com"
+          git add README.md
+          git commit -m "Assemble updated TODO README"
+          git push origin dev
